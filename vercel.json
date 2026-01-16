@@ -1,0 +1,58 @@
+{
+    "version": 2,
+    "builds": [
+        {
+            "src": "api/**/*.js",
+            "use": "@vercel/node"
+        },
+        {
+            "src": "*.html",
+            "use": "@vercel/static"
+        },
+        {
+            "src": "*.css",
+            "use": "@vercel/static"
+        },
+        {
+            "src": "*.js",
+            "use": "@vercel/static"
+        }
+    ],
+    "routes": [
+        {
+            "src": "/api/(.*)",
+            "dest": "/api/$1"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/$1"
+        }
+    ],
+    "headers": [
+        {
+            "source": "/api/(.*)",
+            "headers": [
+                {
+                    "key": "Access-Control-Allow-Origin",
+                    "value": "*"
+                },
+                {
+                    "key": "Access-Control-Allow-Methods",
+                    "value": "GET, POST, OPTIONS"
+                },
+                {
+                    "key": "Access-Control-Allow-Headers",
+                    "value": "Content-Type"
+                }
+            ]
+        }
+    ],
+    "env": {
+        "RAZORPAY_KEY_ID": "@razorpay_key_id",
+        "RAZORPAY_SECRET": "@razorpay_secret",
+        "CAL_API_KEY": "@cal_api_key",
+        "CAL_EVENT_TYPE_ID": "@cal_event_type_id",
+        "CAL_WEBHOOK_SECRET": "@cal_webhook_secret",
+        "RAZORPAY_WEBHOOK_SECRET": "@razorpay_webhook_secret"
+    }
+}
