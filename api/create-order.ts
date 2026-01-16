@@ -1,5 +1,5 @@
 /**
- * /api/create-order.js
+ * /api/create-order.ts
  * ===========================================
  * Creates a Razorpay order for payment
  * 
@@ -9,10 +9,21 @@
  * Returns: { orderId, amount, currency, keyId }
  */
 
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
+import type {
+    CreateOrderRequest,
+    CreateOrderResponse,
+    ErrorResponse,
+    RazorpayOrderOptions,
+    RazorpayOrder
+} from './types';
 
-export default async function handler(req, res) {
+export default async function handler(
+    req: VercelRequest,
+    res: VercelResponse<CreateOrderResponse | ErrorResponse>
+): Promise<void> {
     // Set CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -20,22 +31,25 @@ export default async function handler(req, res) {
 
     // Handle preflight
     if (req.method === 'OPTIONS') {
-        return res.status(200).end();
+        res.status(200).end();
+        return;
     }
 
     // Only allow POST
     if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
     }
 
     try {
-        const { amount, name, email, phone, slot } = req.body;
+        const { amount, name, email, phone, slot } = req.body as CreateOrderRequest;
 
         // Validate required fields
         if (!amount || !name || !email || !slot) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Missing required fields: amount, name, email, slot'
             });
+            return;
         }
 
         // Get Razorpay credentials
@@ -44,7 +58,8 @@ export default async function handler(req, res) {
 
         if (!keyId || !keySecret) {
             console.error('Missing Razorpay configuration');
-            return res.status(500).json({ error: 'Server configuration error' });
+            res.status(500).json({ error: 'Server configuration error' });
+            return;
         }
 
         // Initialize Razorpay
@@ -57,8 +72,8 @@ export default async function handler(req, res) {
         const receiptId = `rcpt_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
         // Create order options
-        const orderOptions = {
-            amount: parseInt(amount), // Amount in paise
+        const orderOptions: RazorpayOrderOptions = {
+            amount: Math.round(amount), // Amount in paise
             currency: 'INR',
             receipt: receiptId,
             notes: {
@@ -71,11 +86,11 @@ export default async function handler(req, res) {
         };
 
         // Create Razorpay order
-        const order = await razorpay.orders.create(orderOptions);
+        const order = await razorpay.orders.create(orderOptions) as RazorpayOrder;
 
         console.log('Razorpay order created:', order.id);
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             orderId: order.id,
             amount: order.amount,
@@ -85,10 +100,11 @@ export default async function handler(req, res) {
         });
 
     } catch (error) {
-        console.error('Error creating Razorpay order:', error);
-        return res.status(500).json({
+        const err = error as Error;
+        console.error('Error creating Razorpay order:', err);
+        res.status(500).json({
             error: 'Failed to create payment order',
-            message: error.message
+            message: err.message
         });
     }
 }

@@ -1,5 +1,5 @@
 /**
- * /api/cal-webhook.js
+ * /api/cal-webhook.ts
  * ===========================================
  * Handles Cal.com webhook events
  * 
@@ -12,12 +12,24 @@
  * - BOOKING_CONFIRMED
  */
 
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'crypto';
+import type { CalWebhookPayload, ErrorResponse } from './types';
 
-export default async function handler(req, res) {
+interface WebhookResponse {
+    success: boolean;
+    event: string;
+    received: string;
+}
+
+export default async function handler(
+    req: VercelRequest,
+    res: VercelResponse<WebhookResponse | ErrorResponse>
+): Promise<void> {
     // Only allow POST
     if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
     }
 
     try {
@@ -25,11 +37,12 @@ export default async function handler(req, res) {
 
         // Verify webhook signature if secret is configured
         if (webhookSecret) {
-            const signature = req.headers['x-cal-signature-256'];
+            const signature = req.headers['x-cal-signature-256'] as string | undefined;
 
             if (!signature) {
                 console.warn('Missing Cal.com webhook signature');
-                return res.status(401).json({ error: 'Missing signature' });
+                res.status(401).json({ error: 'Missing signature' });
+                return;
             }
 
             const isValid = verifyCalSignature(
@@ -40,12 +53,13 @@ export default async function handler(req, res) {
 
             if (!isValid) {
                 console.error('Invalid Cal.com webhook signature');
-                return res.status(401).json({ error: 'Invalid signature' });
+                res.status(401).json({ error: 'Invalid signature' });
+                return;
             }
         }
 
         // Parse webhook payload
-        const { triggerEvent, payload } = req.body;
+        const { triggerEvent, payload } = req.body as CalWebhookPayload;
 
         console.log('📅 Cal.com webhook received:', triggerEvent);
 
@@ -72,17 +86,18 @@ export default async function handler(req, res) {
         }
 
         // Acknowledge receipt
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             event: triggerEvent,
             received: new Date().toISOString()
         });
 
     } catch (error) {
-        console.error('Cal.com webhook error:', error);
-        return res.status(500).json({
+        const err = error as Error;
+        console.error('Cal.com webhook error:', err);
+        res.status(500).json({
             error: 'Webhook processing failed',
-            message: error.message
+            message: err.message
         });
     }
 }
@@ -90,7 +105,7 @@ export default async function handler(req, res) {
 /**
  * Verify Cal.com webhook signature
  */
-function verifyCalSignature(payload, signature, secret) {
+function verifyCalSignature(payload: string, signature: string, secret: string): boolean {
     try {
         const expectedSignature = crypto
             .createHmac('sha256', secret)
@@ -110,7 +125,7 @@ function verifyCalSignature(payload, signature, secret) {
 /**
  * Handle BOOKING_CREATED event
  */
-async function handleBookingCreated(payload) {
+async function handleBookingCreated(payload: CalWebhookPayload['payload']): Promise<void> {
     const {
         id,
         uid,
@@ -142,7 +157,7 @@ async function handleBookingCreated(payload) {
 /**
  * Handle BOOKING_RESCHEDULED event
  */
-async function handleBookingRescheduled(payload) {
+async function handleBookingRescheduled(payload: CalWebhookPayload['payload']): Promise<void> {
     const {
         id,
         uid,
@@ -170,7 +185,7 @@ async function handleBookingRescheduled(payload) {
 /**
  * Handle BOOKING_CANCELLED event
  */
-async function handleBookingCancelled(payload) {
+async function handleBookingCancelled(payload: CalWebhookPayload['payload']): Promise<void> {
     const {
         id,
         uid,
@@ -205,7 +220,7 @@ async function handleBookingCancelled(payload) {
 /**
  * Handle BOOKING_CONFIRMED event
  */
-async function handleBookingConfirmed(payload) {
+async function handleBookingConfirmed(payload: CalWebhookPayload['payload']): Promise<void> {
     const {
         id,
         uid,

@@ -1,5 +1,5 @@
 /**
- * /api/verify-payment.js
+ * /api/verify-payment.ts
  * ===========================================
  * Verifies Razorpay payment signature and creates Cal.com booking
  * 
@@ -14,12 +14,35 @@
  * Returns: { success, bookingId, meetingLink }
  */
 
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'crypto';
+import type {
+    VerifyPaymentRequest,
+    VerifyPaymentResponse,
+    ErrorResponse,
+    CalBookingPayload,
+    CalBookingResponse
+} from './types';
 
 // Cal.com API configuration
 const CAL_API_BASE = 'https://api.cal.com/v1';
 
-export default async function handler(req, res) {
+interface CreateCalBookingParams {
+    apiKey: string;
+    eventTypeId: number;
+    startTime: string;
+    name: string;
+    email: string;
+    phone?: string;
+    notes?: string;
+    paymentId: string;
+    orderId: string;
+}
+
+export default async function handler(
+    req: VercelRequest,
+    res: VercelResponse<VerifyPaymentResponse | ErrorResponse>
+): Promise<void> {
     // Set CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -27,12 +50,14 @@ export default async function handler(req, res) {
 
     // Handle preflight
     if (req.method === 'OPTIONS') {
-        return res.status(200).end();
+        res.status(200).end();
+        return;
     }
 
     // Only allow POST
     if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
     }
 
     try {
@@ -41,19 +66,21 @@ export default async function handler(req, res) {
             razorpay_payment_id,
             razorpay_signature,
             bookingDetails
-        } = req.body;
+        } = req.body as VerifyPaymentRequest;
 
         // Validate required fields
         if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Missing payment verification fields'
             });
+            return;
         }
 
         if (!bookingDetails || !bookingDetails.startTime || !bookingDetails.email) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Missing booking details'
             });
+            return;
         }
 
         // Get environment variables
@@ -63,7 +90,8 @@ export default async function handler(req, res) {
 
         if (!razorpaySecret || !calApiKey || !eventTypeId) {
             console.error('Missing required configuration');
-            return res.status(500).json({ error: 'Server configuration error' });
+            res.status(500).json({ error: 'Server configuration error' });
+            return;
         }
 
         // ===========================================
@@ -79,10 +107,11 @@ export default async function handler(req, res) {
 
         if (!isValidSignature) {
             console.error('Invalid Razorpay signature');
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Payment verification failed',
                 message: 'Invalid payment signature'
             });
+            return;
         }
 
         console.log('✅ Payment verified:', razorpay_payment_id);
@@ -93,7 +122,7 @@ export default async function handler(req, res) {
 
         const booking = await createCalBooking({
             apiKey: calApiKey,
-            eventTypeId: parseInt(eventTypeId),
+            eventTypeId: parseInt(eventTypeId, 10),
             startTime: bookingDetails.startTime,
             name: bookingDetails.name,
             email: bookingDetails.email,
@@ -105,20 +134,21 @@ export default async function handler(req, res) {
 
         console.log('✅ Booking created:', booking.id);
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             bookingId: booking.id,
-            meetingLink: booking.meetingUrl || booking.references?.[0]?.meetingUrl,
+            meetingLink: booking.meetingUrl || booking.references?.[0]?.meetingUrl || null,
             startTime: booking.startTime,
             endTime: booking.endTime,
             paymentId: razorpay_payment_id
         });
 
     } catch (error) {
-        console.error('Error in verify-payment:', error);
-        return res.status(500).json({
+        const err = error as Error;
+        console.error('Error in verify-payment:', err);
+        res.status(500).json({
             error: 'Failed to verify payment and create booking',
-            message: error.message
+            message: err.message
         });
     }
 }
@@ -126,7 +156,12 @@ export default async function handler(req, res) {
 /**
  * Verify Razorpay payment signature using HMAC-SHA256
  */
-function verifyRazorpaySignature(orderId, paymentId, signature, secret) {
+function verifyRazorpaySignature(
+    orderId: string,
+    paymentId: string,
+    signature: string,
+    secret: string
+): boolean {
     const payload = `${orderId}|${paymentId}`;
 
     const expectedSignature = crypto
@@ -134,16 +169,20 @@ function verifyRazorpaySignature(orderId, paymentId, signature, secret) {
         .update(payload)
         .digest('hex');
 
-    return crypto.timingSafeEqual(
-        Buffer.from(signature, 'hex'),
-        Buffer.from(expectedSignature, 'hex')
-    );
+    try {
+        return crypto.timingSafeEqual(
+            Buffer.from(signature, 'hex'),
+            Buffer.from(expectedSignature, 'hex')
+        );
+    } catch {
+        return false;
+    }
 }
 
 /**
  * Create booking via Cal.com API
  */
-async function createCalBooking(params) {
+async function createCalBooking(params: CreateCalBookingParams): Promise<CalBookingResponse> {
     const {
         apiKey,
         eventTypeId,
@@ -157,7 +196,7 @@ async function createCalBooking(params) {
     } = params;
 
     // Build booking payload
-    const bookingPayload = {
+    const bookingPayload: CalBookingPayload = {
         eventTypeId: eventTypeId,
         start: startTime,
         responses: {
@@ -195,6 +234,6 @@ async function createCalBooking(params) {
         throw new Error(`Failed to create booking: ${response.status}`);
     }
 
-    const bookingData = await response.json();
+    const bookingData: CalBookingResponse = await response.json();
     return bookingData;
 }

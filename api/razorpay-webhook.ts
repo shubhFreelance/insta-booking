@@ -1,5 +1,5 @@
 /**
- * /api/razorpay-webhook.js
+ * /api/razorpay-webhook.ts
  * ===========================================
  * Handles Razorpay webhook events
  * 
@@ -10,14 +10,33 @@
  * - payment.failed
  * - order.paid
  * - refund.created
+ * - refund.processed
  */
 
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'crypto';
+import type {
+    RazorpayWebhookPayload,
+    RazorpayPaymentEntity,
+    RazorpayOrder,
+    RazorpayRefundEntity,
+    ErrorResponse
+} from './types';
 
-export default async function handler(req, res) {
+interface WebhookResponse {
+    success: boolean;
+    event: string;
+    received: string;
+}
+
+export default async function handler(
+    req: VercelRequest,
+    res: VercelResponse<WebhookResponse | ErrorResponse>
+): Promise<void> {
     // Only allow POST
     if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
     }
 
     try {
@@ -25,11 +44,12 @@ export default async function handler(req, res) {
 
         // Verify webhook signature
         if (webhookSecret) {
-            const signature = req.headers['x-razorpay-signature'];
+            const signature = req.headers['x-razorpay-signature'] as string | undefined;
 
             if (!signature) {
                 console.warn('Missing Razorpay webhook signature');
-                return res.status(401).json({ error: 'Missing signature' });
+                res.status(401).json({ error: 'Missing signature' });
+                return;
             }
 
             const isValid = verifyRazorpayWebhookSignature(
@@ -40,35 +60,46 @@ export default async function handler(req, res) {
 
             if (!isValid) {
                 console.error('Invalid Razorpay webhook signature');
-                return res.status(401).json({ error: 'Invalid signature' });
+                res.status(401).json({ error: 'Invalid signature' });
+                return;
             }
         }
 
         // Parse webhook payload
-        const { event, payload } = req.body;
+        const { event, payload } = req.body as RazorpayWebhookPayload;
 
         console.log('💳 Razorpay webhook received:', event);
 
         // Handle different event types
         switch (event) {
             case 'payment.captured':
-                await handlePaymentCaptured(payload.payment.entity);
+                if (payload.payment) {
+                    await handlePaymentCaptured(payload.payment.entity);
+                }
                 break;
 
             case 'payment.failed':
-                await handlePaymentFailed(payload.payment.entity);
+                if (payload.payment) {
+                    await handlePaymentFailed(payload.payment.entity);
+                }
                 break;
 
             case 'order.paid':
-                await handleOrderPaid(payload.order.entity, payload.payment.entity);
+                if (payload.order && payload.payment) {
+                    await handleOrderPaid(payload.order.entity, payload.payment.entity);
+                }
                 break;
 
             case 'refund.created':
-                await handleRefundCreated(payload.refund.entity);
+                if (payload.refund) {
+                    await handleRefundCreated(payload.refund.entity);
+                }
                 break;
 
             case 'refund.processed':
-                await handleRefundProcessed(payload.refund.entity);
+                if (payload.refund) {
+                    await handleRefundProcessed(payload.refund.entity);
+                }
                 break;
 
             default:
@@ -76,17 +107,18 @@ export default async function handler(req, res) {
         }
 
         // Acknowledge receipt
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             event: event,
             received: new Date().toISOString()
         });
 
     } catch (error) {
-        console.error('Razorpay webhook error:', error);
-        return res.status(500).json({
+        const err = error as Error;
+        console.error('Razorpay webhook error:', err);
+        res.status(500).json({
             error: 'Webhook processing failed',
-            message: error.message
+            message: err.message
         });
     }
 }
@@ -94,7 +126,11 @@ export default async function handler(req, res) {
 /**
  * Verify Razorpay webhook signature
  */
-function verifyRazorpayWebhookSignature(payload, signature, secret) {
+function verifyRazorpayWebhookSignature(
+    payload: string,
+    signature: string,
+    secret: string
+): boolean {
     try {
         const expectedSignature = crypto
             .createHmac('sha256', secret)
@@ -115,7 +151,7 @@ function verifyRazorpayWebhookSignature(payload, signature, secret) {
  * Handle payment.captured event
  * This is the main event that confirms successful payment
  */
-async function handlePaymentCaptured(payment) {
+async function handlePaymentCaptured(payment: RazorpayPaymentEntity): Promise<void> {
     const {
         id: paymentId,
         order_id: orderId,
@@ -157,7 +193,7 @@ async function handlePaymentCaptured(payment) {
 /**
  * Handle payment.failed event
  */
-async function handlePaymentFailed(payment) {
+async function handlePaymentFailed(payment: RazorpayPaymentEntity): Promise<void> {
     const {
         id: paymentId,
         order_id: orderId,
@@ -190,23 +226,23 @@ async function handlePaymentFailed(payment) {
  * Handle order.paid event
  * This event is triggered when order payment is complete
  */
-async function handleOrderPaid(order, payment) {
+async function handleOrderPaid(
+    order: RazorpayOrder,
+    payment: RazorpayPaymentEntity
+): Promise<void> {
     const {
         id: orderId,
         amount,
-        amount_paid,
-        receipt,
-        notes
+        receipt
     } = order;
 
     console.log('💰 Order paid:', {
         orderId,
         amount: amount / 100,
-        amountPaid: amount_paid / 100,
         receipt,
         paymentId: payment?.id,
-        customerName: notes?.customer_name,
-        bookingSlot: notes?.booking_slot
+        customerName: payment?.notes?.customer_name,
+        bookingSlot: payment?.notes?.booking_slot
     });
 
     // TODO: Add your custom logic here
@@ -216,7 +252,7 @@ async function handleOrderPaid(order, payment) {
 /**
  * Handle refund.created event
  */
-async function handleRefundCreated(refund) {
+async function handleRefundCreated(refund: RazorpayRefundEntity): Promise<void> {
     const {
         id: refundId,
         payment_id: paymentId,
@@ -242,7 +278,7 @@ async function handleRefundCreated(refund) {
 /**
  * Handle refund.processed event
  */
-async function handleRefundProcessed(refund) {
+async function handleRefundProcessed(refund: RazorpayRefundEntity): Promise<void> {
     const {
         id: refundId,
         payment_id: paymentId,
