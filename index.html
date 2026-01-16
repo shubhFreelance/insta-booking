@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book 1:1 Strategy Call | Shubham Chandravanshi</title>
+    <meta name="description"
+        content="Book a paid 1:1 strategy call with Shubham Chandravanshi. Get personalized AI, Tech & Business consulting.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.19/bundled/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+
+    <!-- Razorpay Checkout -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="mesh-bg"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <a href="../index.html" class="logo">55B</a>
+        <a href="../index.html" class="nav-back">
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to Home</span>
+        </a>
+    </nav>
+
+    <main>
+        <!-- Hero Section -->
+        <section id="hero" class="hero-section">
+            <div class="hero-content">
+                <div class="hero-badge reveal">✦ LIMITED AVAILABILITY</div>
+                <h1 class="hero-title reveal">1:1 Strategy<br>Call</h1>
+                <p class="hero-subtitle reveal">
+                    Get personalized guidance on AI implementation, tech strategy, and
+                    business systems. Walk away with actionable insights tailored to your specific challenges.
+                </p>
+
+                <div class="pricing-card reveal">
+                    <div class="price">
+                        <span class="currency">₹</span>
+                        <span class="amount">2,999</span>
+                        <span class="duration">/ 45 mins</span>
+                    </div>
+                    <ul class="features-list">
+                        <li><i class="fas fa-check-circle"></i> Personalized AI Workflow Audit</li>
+                        <li><i class="fas fa-check-circle"></i> Tech Stack Recommendations</li>
+                        <li><i class="fas fa-check-circle"></i> Business Systems Strategy</li>
+                        <li><i class="fas fa-check-circle"></i> Recording + Action Items</li>
+                    </ul>
+                </div>
+
+                <button id="start-booking-btn" class="btn-primary reveal">
+                    <span>Book Your Call</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Booking Flow Container -->
+        <section id="booking-flow" class="booking-flow hidden">
+            <!-- Progress Steps -->
+            <div class="progress-container">
+                <div class="progress-steps">
+                    <div class="step active" data-step="1">
+                        <div class="step-number">1</div>
+                        <span class="step-label">Select Time</span>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="step" data-step="2">
+                        <div class="step-number">2</div>
+                        <span class="step-label">Your Details</span>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="step" data-step="3">
+                        <div class="step-number">3</div>
+                        <span class="step-label">Payment</span>
+                    </div>
+                    <div class="step-connector"></div>
+                    <div class="step" data-step="4">
+                        <div class="step-number">4</div>
+                        <span class="step-label">Confirmed</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 1: Date & Time Selection -->
+            <div id="step-1" class="booking-step active">
+                <div class="step-content">
+                    <h2 class="step-title">Select Date & Time</h2>
+                    <p class="step-desc">Choose a slot that works best for you</p>
+
+                    <!-- Date Selection -->
+                    <div class="date-selector">
+                        <button class="date-nav prev" id="prev-week">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <div class="dates-container" id="dates-container">
+                            <!-- Dates will be populated by JS -->
+                        </div>
+                        <button class="date-nav next" id="next-week">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Time Slots -->
+                    <div class="time-slots-container">
+                        <h3 class="slots-title">Available Times</h3>
+                        <div class="time-slots" id="time-slots">
+                            <!-- Loading state -->
+                            <div class="slots-loading">
+                                <div class="loader"></div>
+                                <p>Loading available slots...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-actions">
+                        <button class="btn-secondary" id="back-to-hero">
+                            <i class="fas fa-arrow-left"></i>
+                            <span>Back</span>
+                        </button>
+                        <button class="btn-primary disabled" id="to-step-2" disabled>
+                            <span>Continue</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: User Details -->
+            <div id="step-2" class="booking-step">
+                <div class="step-content">
+                    <h2 class="step-title">Your Details</h2>
+                    <p class="step-desc">Tell us about yourself</p>
+
+                    <form id="user-details-form" class="booking-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="user-name">Full Name *</label>
+                                <input type="text" id="user-name" name="name" placeholder="John Doe" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="user-email">Email Address *</label>
+                                <input type="email" id="user-email" name="email" placeholder="john@company.com"
+                                    required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="user-phone">Phone Number *</label>
+                                <input type="tel" id="user-phone" name="phone" placeholder="+91 98765 43210" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="user-message">What would you like to discuss? *</label>
+                                <textarea id="user-message" name="message" rows="4"
+                                    placeholder="Describe your current challenges and what you hope to achieve from this call..."
+                                    required></textarea>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Selected Slot Summary -->
+                    <div class="selected-slot-summary">
+                        <div class="summary-icon">
+                            <i class="fas fa-calendar-check"></i>
+                        </div>
+                        <div class="summary-details">
+                            <span class="summary-label">Selected Time</span>
+                            <span class="summary-value" id="selected-slot-display">-</span>
+                        </div>
+                    </div>
+
+                    <div class="step-actions">
+                        <button type="button" class="btn-secondary" id="back-to-step-1">
+                            <i class="fas fa-arrow-left"></i>
+                            <span>Back</span>
+                        </button>
+                        <button type="button" class="btn-primary" id="to-step-3">
+                            <span>Proceed to Payment</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Payment -->
+            <div id="step-3" class="booking-step">
+                <div class="step-content">
+                    <h2 class="step-title">Complete Payment</h2>
+                    <p class="step-desc">Secure payment via Razorpay</p>
+
+                    <div class="payment-summary-card">
+                        <div class="summary-header">
+                            <h3>Booking Summary</h3>
+                        </div>
+
+                        <div class="summary-body">
+                            <div class="summary-row">
+                                <span class="label">1:1 Strategy Call (45 mins)</span>
+                                <span class="value">₹2,999</span>
+                            </div>
+                            <div class="summary-row highlight">
+                                <span class="label">Date & Time</span>
+                                <span class="value" id="payment-slot-display">-</span>
+                            </div>
+                            <div class="summary-row">
+                                <span class="label">Name</span>
+                                <span class="value" id="payment-name-display">-</span>
+                            </div>
+                            <div class="summary-row">
+                                <span class="label">Email</span>
+                                <span class="value" id="payment-email-display">-</span>
+                            </div>
+                        </div>
+
+                        <div class="summary-footer">
+                            <div class="total-row">
+                                <span class="total-label">Total Amount</span>
+                                <span class="total-value">₹2,999</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="payment-security">
+                        <i class="fas fa-shield-alt"></i>
+                        <span>Secured by Razorpay. Your payment information is encrypted.</span>
+                    </div>
+
+                    <div class="step-actions">
+                        <button class="btn-secondary" id="back-to-step-2">
+                            <i class="fas fa-arrow-left"></i>
+                            <span>Back</span>
+                        </button>
+                        <button class="btn-pay" id="pay-now-btn">
+                            <i class="fas fa-lock"></i>
+                            <span>Pay ₹2,999</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Confirmation -->
+            <div id="step-4" class="booking-step">
+                <div class="step-content confirmation-content">
+                    <div class="success-animation">
+                        <div class="checkmark-circle">
+                            <i class="fas fa-check"></i>
+                        </div>
+                    </div>
+
+                    <h2 class="step-title">Booking Confirmed!</h2>
+                    <p class="step-desc">Your 1:1 Strategy Call has been scheduled</p>
+
+                    <div class="confirmation-card">
+                        <div class="confirmation-row">
+                            <i class="fas fa-calendar"></i>
+                            <div class="confirmation-info">
+                                <span class="label">Date & Time</span>
+                                <span class="value" id="confirm-slot-display">-</span>
+                            </div>
+                        </div>
+                        <div class="confirmation-row">
+                            <i class="fas fa-video"></i>
+                            <div class="confirmation-info">
+                                <span class="label">Meeting Link</span>
+                                <a href="#" id="meeting-link" class="meeting-link" target="_blank">Join Meeting</a>
+                            </div>
+                        </div>
+                        <div class="confirmation-row">
+                            <i class="fas fa-envelope"></i>
+                            <div class="confirmation-info">
+                                <span class="label">Confirmation Email</span>
+                                <span class="value">Sent to <span id="confirm-email-display">your email</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="confirmation-notes">
+                        <h4>Before the Call:</h4>
+                        <ul>
+                            <li>Check your email for calendar invite</li>
+                            <li>Prepare your questions and challenges</li>
+                            <li>Test your video/audio setup</li>
+                            <li>Find a quiet space for the call</li>
+                        </ul>
+                    </div>
+
+                    <div class="step-actions centered">
+                        <a href="../index.html" class="btn-secondary">
+                            <i class="fas fa-home"></i>
+                            <span>Back to Home</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Error Modal -->
+        <div id="error-modal" class="modal hidden">
+            <div class="modal-content">
+                <div class="modal-icon error">
+                    <i class="fas fa-exclamation-circle"></i>
+                </div>
+                <h3 class="modal-title">Something went wrong</h3>
+                <p class="modal-message" id="error-message">An error occurred. Please try again.</p>
+                <button class="btn-primary" id="close-error-modal">Try Again</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2025 55B | Shubham Chandravanshi. All rights reserved.</p>
+            <div class="footer-links">
+                <a href="#">Privacy Policy</a>
+                <a href="#">Terms of Service</a>
+                <a href="#">Contact</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- App Script -->
+    <script src="app.js"></script>
+</body>
+
+</html>
